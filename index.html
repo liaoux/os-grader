@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OS Project Grader</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="lib.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>OS Project Grader &mdash; OS TEAM</h1>
+  <p class="sub">Grade the INF2132 project defense &middot; saved automatically in the browser</p>
+
+  <div class="mode-toggle" id="mode-toggle">
+    <button class="mode-btn active" id="mode-defense" onclick="setMode('defense')">🛡 Defense</button>
+    <button class="mode-btn" id="mode-review" onclick="setMode('review')">📝 Review</button>
+  </div>
+
+  <!-- Breadcrumb -->
+  <div class="bc">
+    <span class="bc-btn" id="bc1" onclick="tryGoStep(1)">📁 Upload</span>
+    <span class="bc-sep">›</span>
+    <span class="bc-btn" id="bc2" onclick="tryGoStep(2)">🏫 Section</span>
+    <span class="bc-sep">›</span>
+    <span class="bc-btn" id="bc3" onclick="tryGoStep(3)">🗂 Groupe TP</span>
+    <span class="bc-sep">›</span>
+    <span class="bc-btn" id="bc4" onclick="tryGoStep(4)">👥 Group</span>
+    <span class="bc-sep">›</span>
+    <span class="bc-btn" id="bc5" onclick="tryGoStep(5)">✏️ Grade</span>
+  </div>
+
+  <!-- Restore banner -->
+  <div class="restore-banner" id="restore-banner" style="display:none">
+    <div>
+      <strong>Saved session found.</strong>
+      Grades from a previous session are loaded — you can continue grading.
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="warn" onclick="clearSaved()">🗑 Clear saved data</button>
+      <button class="export" onclick="exportXLSX()">⬇ Download Excel</button>
+    </div>
+  </div>
+
+  <!-- Data summary -->
+  <div class="summary-card" id="data-summary" style="display:none"></div>
+
+  <!-- Step 1: Upload -->
+  <div id="sec1">
+    <div class="card">
+      <div class="upload-zone" onclick="document.getElementById('fin').click()">
+        <p>Upload the groups Excel file (.xlsx) to start grading</p>
+        <button class="primary" onclick="event.stopPropagation();document.getElementById('fin').click()">Choose file</button>
+        <p id="fname" style="margin-top:.6rem;font-size:12px;color:#bbb"></p>
+      </div>
+      <input type="file" id="fin" accept=".xlsx,.xls" style="display:none">
+      <div class="import-mode" id="import-mode">
+        <span class="import-lbl">Import mode</span>
+        <label><input type="radio" name="impmode" value="add" checked> Add to current data</label>
+        <label><input type="radio" name="impmode" value="replace"> Replace all</label>
+      </div>
+    </div>
+    <div class="card">
+      <p style="font-size:13px;color:#999;margin-bottom:.5rem">Expected columns (French export or English aliases):</p>
+      <div class="col-pills">
+        <span class="col-pill required">Section</span>
+        <span class="col-pill required">Groupe TP</span>
+        <span class="col-pill required">Nickname</span>
+        <span class="col-pill required">Project</span>
+        <span class="col-pill required">Etudiant 1: Nom et Prenom</span>
+        <span class="col-pill">Etudiant 1: Code d'etudiant</span>
+        <span class="col-pill required">Etudiant 2: Nom et Prenom</span>
+        <span class="col-pill">Etudiant 2: Code d'etudiant</span>
+        <span class="col-pill">Etudiant 3 Name/ID</span>
+        <span class="col-pill">Etudiant 4 Name/ID</span>
+      </div>
+      <p style="font-size:11px;color:#ccc;margin-top:.6rem">
+        Dark = required. Headers are matched flexibly (case/accent-insensitive, French or English).
+      </p>
+    </div>
+  </div>
+
+  <!-- Step 2: Section -->
+  <div id="sec2" style="display:none">
+    <div class="card">
+      <div class="card-label">Select section</div>
+      <div class="tag-group" id="section-btns"></div>
+    </div>
+    <div class="card" style="background:#f9f9f5">
+      <div class="row-between">
+        <span style="font-size:13px;color:#999">Overall progress</span>
+        <span style="font-size:13px;font-weight:600" id="overall-lbl"></span>
+      </div>
+      <div class="prog-wrap"><div class="prog-bar" id="overall-bar" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- Step 3: Groupe TP -->
+  <div id="sec3" style="display:none">
+    <div class="card">
+      <div class="card-label">Select lab group (TP)</div>
+      <div class="info-bar" id="section-info"></div>
+      <div class="tag-group" id="tp-btns"></div>
+      <div style="margin-top:1rem">
+        <span style="font-size:12px;color:#bbb" id="section-prog-lbl"></span>
+        <div class="prog-wrap"><div class="prog-bar" id="section-prog-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 4: Project group -->
+  <div id="sec4" style="display:none">
+    <div class="card">
+      <div class="card-label">Select presenting group</div>
+      <div class="info-bar" id="tp-info"></div>
+      <input type="text" id="group-search" class="search-input" placeholder="Search group or student…" oninput="renderNicks()">
+      <div class="tag-group" id="nick-btns"></div>
+      <div style="margin-top:1rem">
+        <span style="font-size:12px;color:#bbb" id="tp-prog-lbl"></span>
+        <div class="prog-wrap"><div class="prog-bar" id="tp-prog-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Step 5: Grade -->
+  <div id="sec5" style="display:none">
+    <div class="card">
+      <div class="row-between">
+        <div class="info-bar" id="grp-info" style="margin:0;flex:1;min-width:0"></div>
+        <button class="export" onclick="exportXLSX()" style="margin-left:12px;flex-shrink:0">⬇ Download Excel</button>
+      </div>
+    </div>
+
+    <div class="nav-bar">
+      <button onclick="goPrevGroup()">‹ Previous</button>
+      <button onclick="goNextGroup()">Next ›</button>
+      <button class="primary" id="next-pending-btn" onclick="goNextPending()">Next ungraded</button>
+    </div>
+
+    <div class="card timer-card">
+      <div class="timer-left">
+        <span class="card-label" style="margin:0">Defense timer</span>
+        <span class="timer-display" id="timer-display">15:00</span>
+      </div>
+      <div class="timer-actions">
+        <button id="timer-toggle" class="primary" onclick="toggleTimer()">Start</button>
+        <button class="warn" onclick="resetTimer()">Reset</button>
+      </div>
+    </div>
+
+    <details class="card prep" id="prep">
+      <summary>What to check &amp; suggested questions</summary>
+      <div id="prep-body"></div>
+    </details>
+
+    <div id="students-list"></div>
+    <div class="bottom-bar">
+      <span style="font-size:13px;color:#999" id="grade-prog-lbl"></span>
+      <span class="saved-badge" id="saved-badge"></span>
+    </div>
+  </div>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
